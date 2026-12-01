@@ -16,6 +16,12 @@ window.JellyMonetize = (() => {
     '구매했어요': 'Purchased', '구매하기': 'Buy',
     "구매는 스토어 계정으로 결제돼요. 한 번 사면 다시 설치해도 '구매 복원'으로 돌아와요.": 'Purchases are billed to your store account. Use “Restore purchases” after reinstalling.',
   });
+  if (window.JellyI18n && window.JellyI18n.add) window.JellyI18n.add({
+    '▶ 이어하기': '▶ つづける', '▶ 광고 보고 이어하기': '▶ 広告を見てつづける', '천장이 3칸 올라가요': '天井が3段上がるよ', '아래쪽 거품을 치워요': '下のほうのあわをかたづけるよ', '시간 +20초': '時間 +20秒',
+    '이어서 해 봐요!': 'つづけてがんばろう！', '프리미엄': 'プレミアム', '✨ 광고 없애기': '✨ 広告をなくす', '구매 복원': '購入を復元', '닫기': 'とじる',
+    '구매했어요': '購入ずみ', '구매하기': '購入する',
+    "구매는 스토어 계정으로 결제돼요. 한 번 사면 다시 설치해도 '구매 복원'으로 돌아와요.": 'お支払いはストアのアカウントで行われます。再インストールしたときは「購入を復元」でもどせます。',
+  }, 'ja');
   const CFG = Object.assign({ enabled: true, continuePerStage: 1, web: {}, admob: {}, toss: {}, products: [] }, window.JellyMonetizeConfig || {});
   const KEY = 'jellypop2.ent';
   const listeners = [];
@@ -32,14 +38,16 @@ window.JellyMonetize = (() => {
   }
   const has = g => !!ent[g];
 
-  // ---------- 글자 (한국어/영어) ----------
+  // ---------- 글자 (한국어/영어/일본어) ----------
   const lang = () => {
     const l = (window.JellyI18n && window.JellyI18n.lang) || document.documentElement.lang || 'ko';
-    return String(l).slice(0, 2) === 'en' ? 'en' : 'ko';
+    const two = String(l).slice(0, 2);
+    return two === 'en' || two === 'ja' ? two : 'ko';
   };
   const T = {
     ko: { adLoading: '광고를 불러오는 중…', adFail: '지금은 광고를 볼 수 없어요. 잠시 후 다시 해 봐요.', noAdFree: '지금은 광고가 없어요. 이번엔 그냥 이어할게요!', mockAd: '광고 자리 (시험)', mockSub: '진짜 광고는 계정 연결 후 나와요', buyFail: '결제를 마치지 못했어요.', pending: '스토어에서 결제를 확인하고 있어요. 잠시 후 자동으로 적용돼요.', bought: '고마워요! 프리미엄이 적용됐어요. 이제 광고가 없어요.', restored: '구매 내역을 불러왔어요.', nothing: '복원할 구매가 없어요.' },
     en: { adLoading: 'Loading ad…', adFail: 'No ad available right now. Try again soon.', noAdFree: 'No ad right now, so this one is on us. Keep going!', mockAd: 'Ad placeholder (test)', mockSub: 'Real ads appear after accounts are connected', buyFail: 'The purchase was not completed.', pending: 'The store is confirming your purchase. It will apply shortly.', bought: 'Thank you! Premium is active — no more ads.', restored: 'Purchases restored.', nothing: 'No purchases to restore.' },
+    ja: { adLoading: '広告を読みこみ中…', adFail: '今は広告を見られません。少ししてからもう一度ためしてね。', noAdFree: '今は広告がないので、このままつづけよう！', mockAd: '広告スペース（テスト）', mockSub: '本物の広告はアカウント接続後に出ます', buyFail: '購入を完了できませんでした。', pending: 'ストアで購入を確認しています。まもなく自動で反映されます。', bought: 'ありがとう！プレミアムになりました。もう広告は出ません。', restored: '購入を復元しました。', nothing: '復元する購入はありません。' },
   };
   const t = k => T[lang()][k];
 

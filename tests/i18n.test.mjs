@@ -179,6 +179,85 @@ for (const [label, dev] of [['iPhone SE (320x568)', devices['iPhone SE']], ['iPh
   await page.close();
 }
 
+// 5) 일본어 (앱 0.17.1): 사전이 영어 사전의 모든 문구를 덮음, 기기 언어 ja → 일본어, 화면·컷신에 한국어 없음
+{
+  console.log('일본어');
+  const en = {}, ja = {};
+  const sink = { add: (o, l) => Object.assign(l === 'ja' ? ja : en, o) };
+  new Function('JellyI18n', fs.readFileSync(path.join(root, 'lang-en.js'), 'utf8'))(sink);
+  new Function('JellyI18n', fs.readFileSync(path.join(root, 'lang-ja.js'), 'utf8'))(sink);
+  new Function('window', 'localStorage', fs.readFileSync(path.join(root, 'monetize.js'), 'utf8'))({ JellyI18n: sink }, { getItem: () => null });
+  const miss = Object.keys(en).filter(k => !(k in ja));
+  check('일본어 사전이 영어 사전의 모든 문구를 가짐', miss.length === 0, miss.slice(0, 10).join(' | '));
+  const bad = Object.entries(ja).filter(([k, v]) => HANGUL.test(v) || (k.match(/\{\w+\}/g) || []).sort().join() !== (v.match(/\{\w+\}/g) || []).sort().join()).map(([k]) => k);
+  check('일본어 값에 한국어 없음·{n} 자리 같음', bad.length === 0, bad.join(' | '));
+
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'ja-JP' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(url + '?seed=7');
+  await page.waitForTimeout(400);
+  const a = await page.evaluate(() => ({ lang: JellyI18n.lang, html: document.documentElement.lang, start: document.getElementById('startBtn').textContent, title: document.title }));
+  check('일본어 기기는 일본어로 시작 (冒険スタート！)', a.lang === 'ja' && a.html === 'ja' && a.start === '冒険スタート！' && a.title.startsWith('ゼリーポップ'), JSON.stringify(a));
+  const found = {};
+  const scan = async tag => {
+    const ko = (await page.evaluate(visibleText)).filter(s => HANGUL.test(s));
+    if (ko.length) found[tag] = ko.slice(0, 5);
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) found[tag + ':가로스크롤'] = true;
+  };
+  await scan('title');
+  await page.screenshot({ path: path.join(shots, 'ja-01-title-390.png') });
+  await page.click('#startBtn'); await page.waitForTimeout(300); await scan('intro');
+  await page.click('#skipBtn'); await page.waitForTimeout(500); await scan('map');
+  await page.screenshot({ path: path.join(shots, 'ja-03-map-390.png') });
+  await page.evaluate(() => window.__jp.startStage(7)); await page.waitForTimeout(600); await scan('play+card');
+  await page.screenshot({ path: path.join(shots, 'ja-04-card-390.png') });
+  await page.evaluate(() => window.__jp.closeCard()); await page.waitForTimeout(300); await scan('play');
+  const hud = await page.evaluate(() => ({ stage: document.getElementById('hudStage').textContent, goal: document.getElementById('hudGoalLabel').textContent }));
+  if (hud.stage !== 'ステージ 7' || hud.goal !== '助ける仲間') found.hud = hud;
+  await page.screenshot({ path: path.join(shots, 'ja-05-play-390.png') });
+  await page.evaluate(() => { const j = window.__jp; j.G.outcome = { win: true, stars: 2, newSticker: true }; j.showResult(); });
+  await page.waitForTimeout(500); await scan('win');
+  await page.screenshot({ path: path.join(shots, 'ja-06-clear-390.png') });
+  await page.evaluate(() => { const j = window.__jp; j.G.outcome = { win: false, stars: 0, newSticker: false, reason: 'line' }; j.showResult(); });
+  await page.waitForTimeout(300); await scan('lose');
+  await page.evaluate(() => { document.getElementById('result').hidden = true; document.getElementById('app').inert = false; });
+  await page.evaluate(() => window.__jp.startStage(30)); await page.waitForTimeout(500);
+  await page.evaluate(() => window.__jp.closeCard()); await page.waitForTimeout(200); await scan('boss');
+  await page.screenshot({ path: path.join(shots, 'ja-07-boss-390.png') });
+  check('(iPhone 13) 일본어 화면에 한국어 글자 없음·가로 스크롤 없음', Object.keys(found).length === 0, JSON.stringify(found));
+
+  const cs = [];
+  for (let id = 1; id <= 30; id++) {
+    await page.evaluate(id => { window.__done = false; window.JellyStory.open(id, () => { window.__done = true; }); }, id);
+    await page.waitForTimeout(60);
+    const n = await page.evaluate(() => document.querySelectorAll('#story .cs-dots i').length);
+    for (let i = 0; i < n * 2 + 2 && await page.$('#story'); i++) {
+      const lay = await page.evaluate(() => {
+        const box = document.getElementById('csBox').getBoundingClientRect();
+        const ko = [...document.querySelectorAll('#story *')].map(e => e.childNodes).flatMap(c => [...c]).filter(t => t.nodeType === 3 && /[가-힣]/.test(t.nodeValue)).map(t => t.nodeValue);
+        return { ko, out: box.bottom > innerHeight + 1 || box.top < 0 };
+      });
+      if (lay.ko.length || lay.out) { cs.push(id + JSON.stringify(lay)); break; }
+      await page.click('#csNext');
+    }
+    if (await page.$('#story') || !(await page.evaluate(() => window.__done))) cs.push(id + ':not closed');
+  }
+  check('일본어 컷신 30개: 한국어 없음, 대사 상자가 화면 안, 끝까지 넘기면 닫힘', cs.length === 0, cs.join(' | '));
+  const card = await page.evaluate(async () => {
+    const S = window.JellyStory, wait = ms => new Promise(r => setTimeout(r, ms));
+    S.open(24, () => {}); await wait(50);
+    for (let i = 0; i < 4; i++) { document.getElementById('csNext').click(); await wait(20); }
+    const t = document.getElementById('csCard').textContent.replace(/\s+/g, ' ').trim();
+    S.close();
+    return t;
+  });
+  check('초대장 카드: 「ノノムの おたんじょうかいに きてくれる？」 + 「— ノノム」', card.startsWith('ノノムの おたんじょうかいに きてくれる？') && card.endsWith('— ノノム'), card);
+  check('일본어 콘솔 에러 없음', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`\n결과: 통과 ${pass} / 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

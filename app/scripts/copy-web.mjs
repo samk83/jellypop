@@ -8,7 +8,7 @@ const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.resolve(app, '..');
 const www = path.join(app, 'www');
 export const FILES = [
-  'index.html', 'manifest.webmanifest', 'i18n.js', 'lang-en.js',
+  'index.html', 'manifest.webmanifest', 'i18n.js', 'lang-en.js', 'lang-ja.js',
   'sprites3d.js', 'sprites3d-scene.js', 'jelly3d.js', 'gummy.js', 'stages.js', 'banner.js', 'story-data.js', 'story.js',
   'monetize-config.js', 'monetize.js',
 ];
