@@ -32,7 +32,7 @@ const bestAngle = (page, wantFriend) => page.evaluate(wantFriend => {
 for (const lang of LANGS) for (const [dev, w, h, s] of DEVICES) {
   const dir = path.join(root, 'design/store/promo/raw', lang, dev);
   fs.mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: s, isMobile: true, hasTouch: true, locale: lang === 'ko' ? 'ko-KR' : 'en-US' });
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: s, isMobile: true, hasTouch: true, locale: lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : 'en-US' });
   const page = await ctx.newPage();
   page.on('pageerror', e => console.log('ERR', e.message));
   const want = n => !ONLY || ONLY.includes(n);

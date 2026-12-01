@@ -1,0 +1,5 @@
+/* App Tracking Transparency prompt — 日本語 */
+"NSUserTrackingUsageDescription" = "許可すると、あなたに合った広告が表示されます。ゼリーポップは見たいときだけ見る広告のおかげで無料で遊べます。許可しなくても、ゲームはすべて同じように遊べます。";
+
+/* 홈 화면 앱 이름 — 日本語 */
+"CFBundleDisplayName" = "ゼリーポップ";

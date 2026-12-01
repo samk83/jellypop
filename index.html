@@ -13,8 +13,11 @@
 <title>젤리팝 젤리마을 대소동</title>
 <script src="i18n.js"></script>
 <script src="lang-en.js"></script>
+<script src="lang-ja.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Noto+Sans+KR:wght@700;900&display=swap">
+<script>/* 일본어면 일본어 글꼴(Noto Sans JP)도 불러온다. 못 불러오면 기기 글꼴(Hiragino 등) */
+if (JellyI18n.lang === 'ja') document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;900&display=swap">');</script>
 <style>
 /* 투명 구미 젤리 스타일 (design/mockups-2.5d/png/gummy-*.png 기준) */
 :root{
@@ -40,6 +43,14 @@
   --font-num:"Baloo 2","Noto Sans KR",system-ui,sans-serif;
   --font-body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
+/* 일본어: 한자·가나를 일본어 모양으로 */
+html:lang(ja){
+  --font-display:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans KR",system-ui,sans-serif;
+  --font-num:"Baloo 2","Noto Sans JP","Hiragino Sans","Noto Sans KR",system-ui,sans-serif;
+  --font-body:"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans KR",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+/* 일본어는 띄어쓰기가 없어서 keep-all 이면 줄이 안 바뀐다 → 일본어 줄바꿈 규칙 */
+html:lang(ja) *{word-break:normal;line-break:strict}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;
   -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -505,6 +516,8 @@ img{-webkit-user-drag:none}
 (() => {
 'use strict';
 const Art = window.Gummy, AC = Art.C;
+// 캔버스 글꼴: 일본어면 일본어 글꼴을 먼저 (한자 모양이 한국식으로 안 나오게)
+const CJK = JellyI18n.lang === 'ja' ? '"Noto Sans JP", "Hiragino Sans", "Noto Sans KR"' : '"Noto Sans KR"';
 // 언어: 기기(브라우저) 언어를 따른다. 정적 HTML 글자를 사전으로 바꾼다 (i18n.js). 0.17.1: 타이틀 언어 버튼 없앰 (Owner)
 JellyI18n.apply(document.body);
 document.title = T('젤리팝 젤리마을 대소동');
@@ -1387,7 +1400,7 @@ function drawCameo(t, dt) {
   // 말풍선
   if (c.t > IN * .6 && c.t < STAY + .1) {
     // 말풍선은 놈놈 옆(화면 안쪽)에
-    ctx.font = '900 15px "Noto Sans KR", sans-serif'; const w = ctx.measureText(c.say).width + 22, dir = c.tx < W / 2 ? 1 : -1;
+    ctx.font = '900 15px ' + CJK + ', sans-serif'; const w = ctx.measureText(c.say).width + 22, dir = c.tx < W / 2 ? 1 : -1;
     const k = Math.min(1, (c.t - IN * .6) / .15), bx = c.tx + dir * (34 + w / 2), byy = c.ty - 22;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(bx, byy); ctx.scale(.6 + .4 * k, .6 + .4 * k);
     ctx.fillStyle = 'rgba(255,255,255,.96)'; roundRect(-w / 2, -2, w, 26, 13); ctx.fill();
@@ -1419,7 +1432,7 @@ function drawHitMark(t) {
   ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#c2245a'; ctx.lineWidth = 2;
   ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, rr = (i % 2 ? 5 : 12) * pulse; ctx.lineTo(mx + Math.cos(a) * rr, my + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke();
   const text = T(HIT_SAY[h.what] || HIT_SAY.ground);
-  ctx.font = '900 15px "Noto Sans KR", sans-serif'; const w = ctx.measureText(text).width + 24;
+  ctx.font = '900 15px ' + CJK + ', sans-serif'; const w = ctx.measureText(text).width + 24;
   const bx = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, h.x)), byy = Math.max(70, h.y - R - 40);
   ctx.fillStyle = 'rgba(255,255,255,.97)'; roundRect(bx - w / 2, byy - 15, w, 30, 15); ctx.fill();
   ctx.strokeStyle = '#ff3b6b'; ctx.lineWidth = 2.5; roundRect(bx - w / 2, byy - 15, w, 30, 15); ctx.stroke();
@@ -1472,8 +1485,8 @@ function drawWarn(t, dt) {
   ctx.fillStyle = `rgba(200,20,70,${.85 + .15 * k})`; roundRect(-128, -20, 256, 40, 20); ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; roundRect(-128, -20, 256, 40, 20); ctx.stroke();
   const msg = T('⚠ 위험! 말랑이·대포에 닿으면 끝!'); let fs = 17;
-  ctx.font = '900 17px "Noto Sans KR", sans-serif';
-  while (ctx.measureText(msg).width > 236 && fs > 10) { fs -= .5; ctx.font = '900 ' + fs + 'px "Noto Sans KR", sans-serif'; }   // 띠 안에 맞게 (영어는 길다)
+  ctx.font = '900 17px ' + CJK + ', sans-serif';
+  while (ctx.measureText(msg).width > 236 && fs > 10) { fs -= .5; ctx.font = '900 ' + fs + 'px ' + CJK + ', sans-serif'; }   // 띠 안에 맞게 (영어는 길다)
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(msg, 0, 6);
   ctx.restore();
 }
@@ -1654,7 +1667,7 @@ function drawRescue(r, t) {
   // 이름표: 떨어질 때 나타났다가 자리를 잡으면 사라진다
   const a = r.phase === 'stay' ? Math.max(0, 1 - r.stayT * 1.5) : 1;
   if (a > 0) {
-    ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(90,45,145,.9)'; ctx.lineWidth = 3; ctx.font = '900 14px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center';
+    ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(90,45,145,.9)'; ctx.lineWidth = 3; ctx.font = '900 14px ' + CJK + ', sans-serif'; ctx.textAlign = 'center';
     ctx.strokeText(r.name, r.x, r.y - 22); ctx.fillText(r.name, r.x, r.y - 22); ctx.globalAlpha = 1;
   }
 }
@@ -1985,7 +1998,7 @@ function render(dt) {
   // 조준선
   if (G.state === 'aim' && G.queue.length && G.cancelAim) {
     ctx.fillStyle = 'rgba(255,255,255,.95)'; roundRect(W / 2 - 86, 350, 172, 28, 14); ctx.fill();
-    ctx.fillStyle = '#5a2d91'; ctx.font = '700 14px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('여기서 떼면 발사 취소'), W / 2, 369);
+    ctx.fillStyle = '#5a2d91'; ctx.font = '700 14px ' + CJK + ', sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('여기서 떼면 발사 취소'), W / 2, 369);
   } else if (G.state === 'aim' && G.queue.length) {
     const tr = Board.trace(b, G.angle, G.aiming ? 2400 : 260);
     G.aimEnd = { x: tr.x, y: tr.y };
@@ -2045,7 +2058,7 @@ function render(dt) {
   ctx.textAlign = 'center';
   for (const x of G.texts) {
     const big = x.text.length > 4;
-    ctx.font = (big ? '900 26px "Noto Sans KR", sans-serif' : '800 22px "Baloo 2", "Noto Sans KR", sans-serif');
+    ctx.font = (big ? '900 26px ' + CJK + ', sans-serif' : '800 22px "Baloo 2", ' + CJK + ', sans-serif');
     const y = x.y - (1 - x.life) * 40; ctx.globalAlpha = Math.min(1, x.life * 2);
     ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4a1d7a'; ctx.strokeText(x.text, x.x, y + 2); ctx.strokeText(x.text, x.x, y);
     ctx.fillStyle = '#c2457a'; ctx.fillText(x.text, x.x, y + 2);
@@ -2196,7 +2209,7 @@ function drawNom(t, dt) {
   if (!spr('nom-' + mood, () => SPR.nom(mood), x, y, 1, 1, n.state === 'leave' && n.hit ? n.t * 8 : 0)) { ctx.fillStyle = '#3b2a7a'; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.fill(); }
   if (n.state === 'block') {
     ctx.fillStyle = 'rgba(255,255,255,.95)'; roundRect(x - 54, y - 46, 108, 20, 10); ctx.fill();
-    ctx.fillStyle = '#5a2d91'; ctx.font = '900 11px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('맨 앞 친구를 눌러요!'), x, y - 32);
+    ctx.fillStyle = '#5a2d91'; ctx.font = '900 11px ' + CJK + ', sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('맨 앞 친구를 눌러요!'), x, y - 32);
   }
 }
 // 방해 요소 표시: 시계 · 헛방 · 한 발 초침 · 예고 글
@@ -2204,7 +2217,7 @@ function drawHazardHud(t) {
   const h = G.hz, cfg = h.cfg;
   const pill = (x, w, text, hot) => {
     ctx.fillStyle = hot ? 'rgba(255,79,139,.95)' : 'rgba(90,45,145,.85)'; roundRect(x, DEADLINE + 8, w, 22, 11); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '800 13px "Baloo 2", "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, DEADLINE + 24);
+    ctx.fillStyle = '#fff'; ctx.font = '800 13px "Baloo 2", ' + CJK + ', sans-serif'; ctx.textAlign = 'center'; ctx.fillText(text, x + w / 2, DEADLINE + 24);
   };
   if (h.clock === 0 && !cfg.clock.hard) pill(W - 76, 70, T('서둘러!'), true);
   else if (h.clock !== null) { const sec = Math.ceil(h.clock); pill(W - 76, 70, '⏱ ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), h.clock <= 10 && Math.sin(t * 10) > 0); }
@@ -2217,7 +2230,7 @@ function drawHazardHud(t) {
   // 0.15.3: 대포 바로 위에 띄우면 장전된 구슬을 가려서 옆 빈자리로 (시계가 오른쪽을 쓰면 왼쪽 — 헛방·시계가 같이 나오는 판은 없음)
   if (h.aimBoost > 0) {
     const text = T('반딧불 {n}발', { n: h.aimBoost });
-    ctx.font = '800 13px "Baloo 2", "Noto Sans KR", sans-serif';
+    ctx.font = '800 13px "Baloo 2", ' + CJK + ', sans-serif';
     const w = Math.max(100, Math.ceil(ctx.measureText(text).width) + 16);
     pill(h.clock !== null ? 6 : W - 6 - w, w, text, false);
   }
@@ -2225,7 +2238,7 @@ function drawHazardHud(t) {
     const a = Math.min(1, (1.8 - h.warn.t) * 3), y = 300;
     ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.95)'; roundRect(W / 2 - 120, y - 18, 240, 34, 17); ctx.fill();
     ctx.strokeStyle = '#ff4f8b'; ctx.lineWidth = 2; roundRect(W / 2 - 120, y - 18, 240, 34, 17); ctx.stroke();
-    ctx.fillStyle = '#c2245a'; ctx.font = '900 15px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚠ ' + h.warn.text, W / 2, y + 5); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#c2245a'; ctx.font = '900 15px ' + CJK + ', sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚠ ' + h.warn.text, W / 2, y + 5); ctx.globalAlpha = 1;
   }
 }
 function drawFriendBubble(x, y, cell, t) {
@@ -2271,8 +2284,8 @@ function drawBoss(t) {
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; roundRect(30, 4, 300, 16, 8); ctx.stroke();
   // 이름표 칸은 48px: 영어 등 다른 언어에서 긴 이름은 글자를 줄여 맞춘다 (한국어는 예전 그대로)
   const bossLabel = (G.st.id === NST ? T('최종 ') : G.st.boss.sub ? T('부두목 ') : T('보스 ')) + G.st.boss.name;
-  let bossFs = 10; ctx.font = '900 10px "Noto Sans KR", sans-serif';
-  while (ctx.measureText(bossLabel).width > 46 && bossFs > 6) { bossFs -= .5; ctx.font = '900 ' + bossFs + 'px "Noto Sans KR", sans-serif'; }
+  let bossFs = 10; ctx.font = '900 10px ' + CJK + ', sans-serif';
+  while (ctx.measureText(bossLabel).width > 46 && bossFs > 6) { bossFs -= .5; ctx.font = '900 ' + bossFs + 'px ' + CJK + ', sans-serif'; }
   ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(bossLabel, 40, 15.5);
   ctx.fillStyle = '#4a1d3a'; roundRect(88, 7, 190, 10, 5); ctx.fill();
   if (hpRatio > 0) { const hg = ctx.createLinearGradient(0, 7, 0, 17); hg.addColorStop(0, '#ffd1e8'); hg.addColorStop(1, '#ff4f8b'); ctx.fillStyle = hg; roundRect(88, 7, Math.max(10, 190 * hpRatio), 10, 5); ctx.fill();
@@ -2353,13 +2366,13 @@ function drawCannonArea(t, dt) {
     const p = queuePos(1);
     ctx.fillStyle = '#fff'; roundRect(p.x - 22, p.y - 40, 44, 18, 9); ctx.fill();
     ctx.beginPath(); ctx.moveTo(p.x - 4, p.y - 22); ctx.lineTo(p.x + 4, p.y - 22); ctx.lineTo(p.x, p.y - 17); ctx.fill();
-    ctx.fillStyle = '#5a2d91'; ctx.font = '900 12px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('다음!'), p.x, p.y - 27);
+    ctx.fillStyle = '#5a2d91'; ctx.font = '900 12px ' + CJK + ', sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('다음!'), p.x, p.y - 27);
   }
   G.lineShown = { cannon: G.queue.length ? 1 : 0, line: Math.max(0, show) };   // 화면에 그린 것 (테스트 확인용)
   // 점수 · 쏜 거품 수 (적게 쏠수록 별이 많다)
   ctx.fillStyle = 'rgba(217,84,138,.9)'; roundRect(W / 2 - 92, H - 28, 184, 24, 12); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.5; roundRect(W / 2 - 92, H - 28, 184, 24, 12); ctx.stroke();
-  ctx.font = '800 13px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center';
+  ctx.font = '800 13px ' + CJK + ', sans-serif'; ctx.textAlign = 'center';
   const label = T('점수 ') + G.score.toLocaleString() + T('  ·  쏜 거품 ') + G.fired;
   ctx.fillStyle = '#fff'; ctx.fillText(label, W / 2, H - 11);
 }
@@ -2397,7 +2410,7 @@ function drawTurnHint(t, dt) {
     G.zoneHint -= dt; const k = Math.min(1, G.zoneHint * 2);
     ctx.globalAlpha = k * .35; ctx.fillStyle = '#fff'; roundRect(6, DEADLINE - 4, W - 12, H - DEADLINE - 32, 16); ctx.fill();
     ctx.globalAlpha = k; ctx.fillStyle = 'rgba(255,255,255,.96)'; roundRect(W / 2 - 112, DEADLINE - 44, 224, 30, 15); ctx.fill();
-    ctx.fillStyle = '#5a2d91'; ctx.font = '800 14px "Noto Sans KR", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('대포 근처를 좌우로 끌어 돌려요'), W / 2, DEADLINE - 24); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#5a2d91'; ctx.font = '800 14px ' + CJK + ', sans-serif'; ctx.textAlign = 'center'; ctx.fillText(T('대포 근처를 좌우로 끌어 돌려요'), W / 2, DEADLINE - 24); ctx.globalAlpha = 1;
   }
 }
 function queuePos(i) { return { x: i <= 1 ? 234 + i * 22 : 256 + (i - 1) * 16, y: 584 + (i > 1 ? 4 : 0) }; }
@@ -2519,7 +2532,7 @@ function renderBonus(dt) {
   ctx.textAlign = 'center';
   for (const x of G.texts) {
     const y = x.y - (1 - x.life) * 40; ctx.globalAlpha = Math.min(1, x.life * 2);
-    ctx.font = '800 22px "Baloo 2", "Noto Sans KR", sans-serif'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4a1d7a'; ctx.strokeText(x.text, x.x, y);
+    ctx.font = '800 22px "Baloo 2", ' + CJK + ', sans-serif'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#4a1d7a'; ctx.strokeText(x.text, x.x, y);
     ctx.fillStyle = x.color || '#ffd54a'; ctx.fillText(x.text, x.x, y);
   }
   ctx.globalAlpha = 1;
@@ -2528,8 +2541,8 @@ function renderBonus(dt) {
     ctx.save(); ctx.globalAlpha = k; ctx.translate(W / 2, 360); ctx.scale(.85 + .15 * k, .85 + .15 * k);
     ctx.fillStyle = 'rgba(255,255,255,.95)'; roundRect(-150, -52, 300, 104, 24); ctx.fill();
     ctx.strokeStyle = hot ? '#ffb300' : '#ff8fb1'; ctx.lineWidth = 3; roundRect(-150, -52, 300, 104, 24); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillStyle = '#ff4f8b'; ctx.font = '900 24px "Noto Sans KR", sans-serif'; ctx.fillText(title, 0, -10);
-    ctx.fillStyle = '#5a2d91'; ctx.font = '800 15px "Noto Sans KR", sans-serif'; ctx.fillText(sub, 0, 22);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ff4f8b'; ctx.font = '900 24px ' + CJK + ', sans-serif'; ctx.fillText(title, 0, -10);
+    ctx.fillStyle = '#5a2d91'; ctx.font = '800 15px ' + CJK + ', sans-serif'; ctx.fillText(sub, 0, 22);
     ctx.restore();
   };
   if (B.ready > 0) card(T('🎁 보너스 스테이지!'), T('{s}초 안에 젤리 {n}명을 구하면 생명 +1', { s: BONUS_SEC, n: BONUS_GOAL }), Math.min(1, B.ready * 3), true);
