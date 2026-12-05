@@ -124,6 +124,11 @@ window.JellyMonetize = (() => {
     const testing = (A.testing && typeof A.testing === 'object') ? !!A.testing[os] : !!A.testing;
     const unit = k => (testing || !ids[k]) ? TEST[k] : ids[k];
     const AdMob = cap.Plugins && cap.Plugins.AdMob;
+    // Unity Ads (2026-12-05 Owner: AdMob 계정 거절 → Unity Ads). 게임 ID 가 있으면 보상형 광고는 Unity 가 맡는다.
+    // 네이티브 쪽은 앱 안의 UnityAdsPlugin.swift (아이폰). AdMob 플러그인은 아이폰 '앱 추적 허용' 창에만 쓴다.
+    const UC = (CFG.unity || {}), uIds = UC[os] || {};
+    const uTesting = (UC.testing && typeof UC.testing === 'object') ? !!UC.testing[os] : !!UC.testing;
+    const UnityAds = uIds.gameId ? ((cap.Plugins && cap.Plugins.UnityAds) || (cap.registerPlugin && cap.registerPlugin('UnityAds')) || null) : null;
     let store = null, storeReady = false, adsBlocked = false;
     async function initStore() {
       const C = window.CdvPurchase; if (!C) return;
@@ -139,7 +144,9 @@ window.JellyMonetize = (() => {
     return {
       name: 'native-' + os,
       init: async () => {
-        if (AdMob) {
+        if (UnityAds) {
+          try { await UnityAds.initialize({ gameId: uIds.gameId, testMode: uTesting }); } catch (e) { console.warn('[monetize] unity init', e); }
+        } else if (AdMob) {
           // 유럽·영국 이용자 개인정보 동의 창(Google UMP)을 광고 시작 전에 확인. 그 외 나라에선 NOT_REQUIRED 라 아무것도 안 뜬다.
           // 실패해도 게임은 계속 (광고만 못 볼 수 있음). AdMob 콘솔 → 개인정보 보호 및 메시지 에서 메시지를 만들어야 창이 나온다.
           try {
@@ -152,8 +159,15 @@ window.JellyMonetize = (() => {
         await new Promise(res => { if (window.CdvPurchase) return res(); document.addEventListener('deviceready', res, { once: true }); setTimeout(res, 4000); });
         try { await initStore(); } catch (e) { console.warn('[monetize] store', e); }
       },
-      canRewarded: () => !!AdMob && !adsBlocked,
+      canRewarded: () => UnityAds ? true : (!!AdMob && !adsBlocked),
       rewarded: async () => {
+        if (UnityAds) {
+          // showRewarded: 광고를 불러와 보여 주고 { result: 'completed' | 'skipped' | 'noad' } 로 끝난다
+          try {
+            const r = await UnityAds.showRewarded({ placementId: uIds.rewarded || 'Rewarded_' + (os === 'ios' ? 'iOS' : 'Android') });
+            return r && r.result === 'completed' ? true : (r && r.result === 'skipped' ? false : 'noad');
+          } catch (e) { console.warn('[monetize] unity no ad', e); return 'noad'; }
+        }
         // showRewardVideoAd 는 보상을 받았을 때만 끝난다 → 닫힘(Dismissed) 이벤트로 "안 보고 닫음"도 처리
         // 'noad' = 광고를 못 불러옴(재고 없음·새 앱 승인 전 등). 이용자 잘못이 아니니 게임 쪽에서 그냥 이어하게 한다
         let earned = false;
@@ -175,7 +189,7 @@ window.JellyMonetize = (() => {
         await AdMob.requestTrackingAuthorization();
         return true;
       },
-      showBanner: async () => { if (AdMob && !has('noads')) await AdMob.showBanner({ adId: unit('banner'), isTesting: testing, position: 'BOTTOM_CENTER', adSize: 'ADAPTIVE_BANNER' }); },
+      showBanner: async () => { if (AdMob && !UnityAds && !has('noads')) await AdMob.showBanner({ adId: unit('banner'), isTesting: testing, position: 'BOTTOM_CENTER', adSize: 'ADAPTIVE_BANNER' }); },
       hideBanner: async () => { if (AdMob) await AdMob.hideBanner().catch(() => {}); },
       canBuy: () => storeReady,
       products: async () => CFG.products.map(p => {

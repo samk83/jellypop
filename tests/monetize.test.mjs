@@ -268,6 +268,43 @@ for (const mode of ['REQUIRED', 'THROW']) {
   }
 }
 
+// 4-2) 아이폰 Unity Ads (가짜 UnityAds 플러그인): 게임 ID 가 있으면 보상형 광고는 Unity, AdMob 광고 초기화는 안 함
+{
+  console.log('아이폰 Unity Ads — 가짜 플러그인');
+  for (const mode of ['completed', 'skipped', 'noad', 'throw']) {
+    const ctx = await browser.newContext(phone);
+    await ctx.addInitScript(m => {
+      const AdMob = { initialize: async () => { window.__admobInit = true; }, requestConsentInfo: async () => ({ status: 'NOT_REQUIRED' }), addListener: async () => ({ remove: () => {} }),
+        trackingAuthorizationStatus: async () => ({ status: 'denied' }), requestTrackingAuthorization: async () => {} };
+      const UnityAds = {
+        initialize: async o => { window.__uInit = o; },
+        showRewarded: async o => { window.__uShow = o; if (m === 'throw') throw new Error('no fill'); return { result: m }; },
+      };
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { AdMob, UnityAds } };
+      Object.defineProperty(window, 'JellyMonetizeConfig', { configurable: true, set(v) { v.unity.ios.gameId = '1234567'; this._c = v; }, get() { return this._c; } });
+    }, mode);
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', e => errs.push(e.message));
+    await page.goto(fileUrl);
+    const r = await page.evaluate(async () => {
+      await JellyMonetize.init();
+      const can = JellyMonetize.canContinue();
+      const v = await JellyMonetize.rewarded('continue');
+      return { can, v, init: window.__uInit, show: window.__uShow, admob: !!window.__admobInit, p: JellyMonetize.provider };
+    });
+    const want = { completed: true, skipped: false, noad: 'noad', throw: 'noad' }[mode];
+    if (mode === 'completed') {
+      check('Unity: 게임 ID·실광고 모드로 초기화', r.init && r.init.gameId === '1234567' && r.init.testMode === false, JSON.stringify(r.init));
+      check('Unity: 이어하기 버튼 보임', r.can === true);
+      check("Unity: 광고 단위 'Rewarded_iOS'", r.show && r.show.placementId === 'Rewarded_iOS', JSON.stringify(r.show));
+      check('Unity 사용 중엔 AdMob 광고 초기화 안 함', r.admob === false);
+    }
+    check(`Unity: 광고 결과 ${mode} → ${String(want)}`, r.v === want, String(r.v));
+    check(`콘솔 에러 없음(unity ${mode})`, errs.length === 0, errs.join(' | '));
+    await ctx.close();
+  }
+}
+
 // 5) 토스 앱인토스(가짜 브리지)
 {
   console.log('토스 앱인토스 연결 — 가짜 브리지');
