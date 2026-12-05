@@ -44,7 +44,7 @@ public class UnityAdsPlugin: CAPPlugin, CAPBridgedPlugin, UnityAdsInitialization
             if self.loaded { self.present(call); return }
             // 아직 없음 → 불러오고, 8초 안에 못 오면 'noad'
             self.pendingShow = call
-            self.load()
+            self.loadAd()
             let w = DispatchWorkItem { [weak self] in
                 guard let self = self, let c = self.pendingShow else { return }
                 self.pendingShow = nil
@@ -55,7 +55,7 @@ public class UnityAdsPlugin: CAPPlugin, CAPBridgedPlugin, UnityAdsInitialization
         }
     }
 
-    private func load() {
+    private func loadAd() {   // CAPPlugin 에 이미 load() 가 있어 이름을 다르게
         if loading || loaded { return }
         loading = true
         UnityAds.load(placement, loadDelegate: self)
@@ -72,12 +72,12 @@ public class UnityAdsPlugin: CAPPlugin, CAPBridgedPlugin, UnityAdsInitialization
         let c = showingCall
         showingCall = nil
         c?.resolve(["result": result])
-        load()   // 다음 판을 위해 미리 불러 둔다
+        loadAd()   // 다음 판을 위해 미리 불러 둔다
     }
 
     // MARK: 초기화
     public func initializationComplete() {
-        DispatchQueue.main.async { self.load() }
+        DispatchQueue.main.async { self.loadAd() }
     }
     public func initializationFailed(_ error: UnityAdsInitializationError, withMessage message: String) {
         print("JellyPop UnityAds init failed: \(message)")
