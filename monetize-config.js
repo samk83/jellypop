@@ -27,6 +27,15 @@ window.JellyMonetizeConfig = {
     iosTrackingPrompt: 'afterFirstWin',   // 'afterFirstWin' | 'off'
   },
 
+  // ---- Unity Ads (아이폰 보상형 광고) ----
+  // 2026-12-05 Owner: AdMob 계정이 두 번 거절돼서 Unity Ads 로 바꿈. gameId 가 비어 있으면 예전처럼 AdMob(광고 없음 → 무료 이어하기)
+  // Unity Cloud → Monetization(Unity Ads) → 프로젝트의 iOS Game ID, 광고 단위 'Rewarded_iOS'
+  unity: {
+    testing: { ios: false, android: true },   // true = Unity 테스트 광고
+    ios: { gameId: '800491778', rewarded: 'BP_Rewarded_iOS' },
+    android: { gameId: '', rewarded: 'Rewarded_Android' },
+  },
+
   // ---- 토스 앱인토스(미니앱) ----
   toss: { rewardedAdGroupId: '' },   // 앱인토스 콘솔 → 광고 그룹 ID
 

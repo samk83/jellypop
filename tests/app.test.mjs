@@ -39,6 +39,10 @@ check('아이폰 AdMob 앱 ID 연결', /<key>GADApplicationIdentifier<\/key>\s*<
 check('아이폰 AdMob 앱 ID = 실제 계정(시험 ID 아님)', pl.includes('ca-app-pub-9373122711379804~3017391940') && !pl.includes('3940256099942544'));
 check('아이폰 세로 고정', /<key>UISupportedInterfaceOrientations<\/key>\s*<array>\s*<string>UIInterfaceOrientationPortrait<\/string>\s*<\/array>/.test(pl));
 check('아이폰 결제 플러그인용 CocoaPods(Podfile) 사용', fs.existsSync(path.join(root, 'app/ios/App/Podfile')) && read('app/ios/App/Podfile').includes("pod 'CordovaPlugins'"));
+check('아이폰 Unity Ads: Podfile 에 UnityAds 4.x (Capacitor 동기화 블록 밖)', /target 'App' do[\s\S]*pod 'UnityAds', '~> 4\./.test(read('app/ios/App/Podfile')));
+check('아이폰 Unity Ads: 플러그인 파일이 Xcode 빌드에 포함', read('app/ios/App/App.xcodeproj/project.pbxproj').includes('UnityAdsPlugin.swift in Sources') && /jsName = "UnityAds"/.test(read('app/ios/App/App/UnityAdsPlugin.swift')));
+check('아이폰 Unity Ads: 첫 화면이 플러그인을 등록하는 MainViewController', read('app/ios/App/App/Base.lproj/Main.storyboard').includes('customClass="MainViewController" customModule="App"') && read('app/ios/App/App/UnityAdsPlugin.swift').includes('registerPluginInstance(UnityAdsPlugin())'));
+check('아이폰 Unity Ads: SKAdNetwork 에 Unity ID(4dzt52r2t5)', read('app/ios/App/App/Info.plist').includes('4dzt52r2t5.skadnetwork'));
 const pkg = JSON.parse(read('app/package.json'));
 check('AdMob·스토어 결제 플러그인 버전 고정', /^\d/.test(pkg.dependencies['@capacitor-community/admob']) && /^\d/.test(pkg.dependencies['cordova-plugin-purchase']));
 const gradle = read('app/android/app/build.gradle');

@@ -18,6 +18,8 @@ end
 target 'App' do
   capacitor_pods
   # Add your Pods here
+  # Unity Ads 보상형 광고 (UnityAdsPlugin.swift 가 4.x 의 initialize/load/show API 를 쓴다)
+  pod 'UnityAds', '~> 4.12'
 end
 
 post_install do |installer|
