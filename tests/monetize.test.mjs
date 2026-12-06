@@ -296,7 +296,7 @@ for (const mode of ['REQUIRED', 'THROW']) {
     if (mode === 'completed') {
       check('Unity: 게임 ID·실광고 모드로 초기화', r.init && r.init.gameId === '1234567' && r.init.testMode === false, JSON.stringify(r.init));
       check('Unity: 이어하기 버튼 보임', r.can === true);
-      check("Unity: 광고 단위 'Rewarded_iOS'", r.show && r.show.placementId === 'Rewarded_iOS', JSON.stringify(r.show));
+      check("Unity: 광고 단위 = 설정값 'BP_Rewarded_iOS'", r.show && r.show.placementId === 'BP_Rewarded_iOS', JSON.stringify(r.show));
       check('Unity 사용 중엔 AdMob 광고 초기화 안 함', r.admob === false);
     }
     check(`Unity: 광고 결과 ${mode} → ${String(want)}`, r.v === want, String(r.v));

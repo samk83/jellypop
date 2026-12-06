@@ -17,7 +17,7 @@ public class UnityAdsPlugin: CAPPlugin, CAPBridgedPlugin, UnityAdsInitialization
         CAPPluginMethod(name: "showRewarded", returnType: CAPPluginReturnPromise)
     ]
 
-    private var placement = "Rewarded_iOS"
+    private var placement = "BP_Rewarded_iOS"
     private var loaded = false
     private var loading = false
     private var pendingShow: CAPPluginCall?   // 보여 달라고 했는데 아직 불러오는 중

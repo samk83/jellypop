@@ -32,7 +32,7 @@ window.JellyMonetizeConfig = {
   // Unity Cloud → Monetization(Unity Ads) → 프로젝트의 iOS Game ID, 광고 단위 'Rewarded_iOS'
   unity: {
     testing: { ios: false, android: true },   // true = Unity 테스트 광고
-    ios: { gameId: '', rewarded: 'Rewarded_iOS' },
+    ios: { gameId: '800491778', rewarded: 'BP_Rewarded_iOS' },
     android: { gameId: '', rewarded: 'Rewarded_Android' },
   },
 
