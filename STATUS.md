@@ -7,6 +7,7 @@
 
 | 스레드명 | 상태 | 진행 | 마지막 갱신 | 다음 할 일 | Owner 액션 필요 |
 |---|---|---|---|---|---|
+| ad-offers-0.17.2 | REVIEW | 앱 0.17.2: 생명 잃을 때 "광고 보고 생명 지키기"(한 판 2번) + 4스테이지부터 판 시작 전 "광고 보고 무지개 거품 받기"(판마다 1번), 모두 선택. 테스트 ad-offers 38 포함 전부 통과 | 2026-12-09 | Codemagic 빌드 → App Store 심사 제출(자동 출시) | 출시 뒤 휴대폰에서 광고 빈도 확인, Unity 지급 프로필 입력 |
 | appstore-promo-images | DONE | App Store 소개 이미지 28장: 한국어·영어 × iPhone 6.9" 1320×2868 7장 · iPad 13" 2064×2752 7장. 실제 게임 화면 + 홍보 문구 + 게임 캐릭터 그림. `npm run promo`로 다시 만듦(결과는 Git 제외, 프로젝트 폴더 jellypop-launch/appstore-images/) | 2026-11-22 | App Store Connect에 올리기 | 이미지 확인, iPad 지원 여부(아이폰 전용 권장), 플레이 화면 위 예시 배너 정리 여부 |
 | setup-harness | DONE | 하네스 0.5.0 설치, 훅·승인 목록 설정 | 2026-10-20 | — | 없음 |
 | kickoff | TODO | 기획서 대기 | 2026-10-20 | 기획서 검토 → 문서(CLAUDE.md, docs/*) 작성 | 기획서 붙여 넣기 |

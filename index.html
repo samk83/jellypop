@@ -265,6 +265,8 @@ img{-webkit-user-drag:none}
 .hzitem p{margin:2px 0 0;font-size:13px;line-height:1.35;color:#6a4a8a}
 .hzitem p.how{color:#c2245a;font-weight:800}
 .hzcard .btn{display:block;width:100%;margin-top:6px;min-height:46px}
+.hzcard.offer p{margin:0 0 4px;font-size:14px;line-height:1.4;font-weight:700;text-align:center;word-break:keep-all}
+.hzcard.offer .btn{font-size:17px;padding:0 12px}
 .world-banner{position:fixed;inset:0;display:grid;place-items:center;z-index:30;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.85),rgba(255,209,232,.6) 60%,rgba(90,45,145,.5));animation:wbIn 2.2s ease forwards}
 .world-banner div{text-align:center;font:900 34px var(--font-body);color:#fff;text-shadow:0 3px 0 #c2457a,0 6px 12px rgba(42,11,78,.4);animation:wobble 1s ease 2}
 .world-banner small{display:block;font:800 18px var(--font-num);color:#ffd54a;text-shadow:0 2px 0 #7a2d5e}
@@ -471,6 +473,13 @@ img{-webkit-user-drag:none}
   <h3 id="hzTitle">새로운 방해가 나타났어요!</h3>
   <div id="hzList"></div>
   <button class="btn" id="hzOk">알겠어요!</button>
+</div>
+<!-- 0.17.2: 보고 싶을 때만 보는 광고 제안 (생명 지키기 · 무지개 거품) -->
+<div class="hzcard offer" id="offerCard" hidden role="dialog" aria-labelledby="offerTitle" aria-describedby="offerText">
+  <h3 id="offerTitle"></h3>
+  <p id="offerText"></p>
+  <button class="btn ad" id="offerYes"></button>
+  <button class="btn light" id="offerNo"></button>
 </div>
 <!-- 결과 -->
 <div class="shop" id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="shopTitle">
@@ -854,7 +863,7 @@ function newGame(stageNo) {
     st, b, fired: 0, queue: [], angle: -Math.PI / 2, crank: 0, aiming: false,
     state: 'aim', moving: null, fx: [], falls: [], pops: [], texts: [], rescues: [], wobbles: [],
     saved: 0, need: st.boss ? 1 : b.friendCount, bossHp: st.boss ? st.boss.hp : 0, bossHit: 0,
-    shotCount: 0, score: 0, settleT: 0, queueShift: 0, y0Target: b.y0, y0Start: b.y0, continues: 0, swapT: 0, outcome: null, time: 0,
+    shotCount: 0, score: 0, settleT: 0, queueShift: 0, y0Target: b.y0, y0Start: b.y0, continues: 0, keeps: 0, swapT: 0, outcome: null, time: 0,
     paused: false, hz: makeHz(st),
     tally: { pop: 0, popPts: 0, drop: 0, dropPts: 0, nom: 0, nomPts: 0 }, cameo: null, cameoAt: -99,
     jigs: [], face: null, mood0: 'happy', streak: 0, bonusTicket: false,
@@ -1906,7 +1915,7 @@ function resize() {
   if (G) warmSprites(G.st);
 }
 let resizeTimer;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (!$('play').hidden) { resize(); placeTip(); if (!$('hzCard').hidden) placeAboveCannon($('hzCard')); } }, 150); });
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (!$('play').hidden) { resize(); placeTip(); if (!$('hzCard').hidden) placeAboveCannon($('hzCard')); if (!$('offerCard').hidden) placeAboveCannon($('offerCard')); } }, 150); });
 
 function burst(x, y, c, n) {
   for (let i = 0; i < n; i++) {
@@ -2563,7 +2572,7 @@ function update(dt) {
   if (!G.paused && G.state !== 'done') (G.b.obs || []).forEach(o => { o.a += o.spin * dt; o.hitT += dt; });
   if (G.state === 'flying' && G.moving) stepMoving(dt);
   if (G.state === 'settle') { G.settleT -= dt; if (G.settleT <= 0) afterSettle(); }
-  if (G.state === 'hit') { G.hitT -= dt; if (G.hitT <= 0) { const r = G.hitReason; G.hitReason = null; pushBack(r); if (G.state !== 'done') showToast(T('생명 -1! 남은 생명 {n}', { n: P.lives })); } }
+  if (G.state === 'hit' && !G.paused) { G.hitT -= dt; if (G.hitT <= 0) { const r = G.hitReason, kept = G.hitKept; G.hitReason = null; G.hitKept = false; pushBack(r); if (G.state !== 'done') showToast(lifeToast(kept)); } }
 }
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -3091,7 +3100,7 @@ const SCREENS = ['title', 'intro', 'map', 'play', 'book'];
 let current = 'title', bookReturn = 'title';
 function go(name) {
   SCREENS.forEach(s => { $(s).hidden = s !== name; });
-  if (name !== 'play') $('hzCard').hidden = true;
+  if (name !== 'play') { $('hzCard').hidden = true; $('offerCard').hidden = true; delete $('offerCard').dataset.kind; }
   $('app').inert = false;
   current = name;
   // 타이틀·프롤로그만 타이틀 곡. 지도(renderMap)·플레이(startStage)는 그 월드의 곡, 스티커 북은 듣던 곡을 그대로
@@ -3168,8 +3177,9 @@ function startStage(n) {
   // 새 방해 요소가 처음 나오면 설명 카드 (월드 2부터). 카드를 보는 동안 시계는 멈춘다
   // 폭탄·랜덤 거품은 월드 1(4스테이지)부터 나오니 월드 1에서도 카드를 보여 준다
   const fresh = keysOf(G.st).filter(k => !P.seenHz[k] && (G.st.world > 1 || 'zqh'.includes(k) || k.startsWith('nom')));
-  if (fresh.length) showHzCard(fresh);
-  else { $('hzCard').hidden = true; showTip(); }
+  $('offerCard').hidden = true;
+  if (fresh.length) showHzCard(fresh, offerBoost);
+  else { $('hzCard').hidden = true; if (!offerBoost()) showTip(); }
   showToast(T('스테이지 ') + n);
   if (G.st.boss && G.st.boss.minions) G.texts.push({ x: 180, y: 150, text: G.st.boss.sub ? T('놈놈 부하들아, 나와라!') : T('부하들아, 나와라!'), life: 1.8, color: '#ffb3d4' });
 }
@@ -3200,7 +3210,7 @@ function placeAboveCannon(el) {
   const cut = r.top + (PIVOT.y - 100) * r.height / H;
   el.style.bottom = Math.max(8, Math.round(window.innerHeight - cut)) + 'px';
 }
-function showHzCard(keys) {
+function showHzCard(keys, then) {
   G.paused = true;
   hideTip();
   // 도움 거품(수정·선물·반딧불·폭탄·랜덤)만 새로 나오면 "새 거품" 제목
@@ -3210,7 +3220,7 @@ function showHzCard(keys) {
   placeAboveCannon($('hzCard'));
   $('hzOk').onclick = () => {
     keys.forEach(k => { P.seenHz[k] = true; }); saveP();
-    $('hzCard').hidden = true; if (G) { G.paused = false; showTip(); }
+    $('hzCard').hidden = true; if (G) { G.paused = false; if (!(then && then())) showTip(); }
     canvas.focus({ preventScroll: true });
   };
   setTimeout(() => $('hzOk').focus({ preventScroll: true }), 60);
@@ -3674,18 +3684,104 @@ function revive() {
   setTimeout(() => canvas.focus({ preventScroll: true }), 50);
 }
 // 생명 하나를 쓰고 같은 판을 계속: 판이 위로 밀려 올라가고 말랑이가 "으쌰!"
+// 0.17.2: 마지막 생명이 아니면 "광고 보고 생명 지키기"를 고를 수 있다 (안 봐도 됨, 한 판 KEEP_PER_STAGE번까지)
 function loseLife(reason) {
-  P.lives--; saveP();
-  G.lifeLost = { t: 0 }; G.cameo = null;
-  updateLives(true);
-  sfx('stick'); setTimeout(() => sfx('boing', 2), 160);
-  try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {}
-  setFace('worried', 2.2); hideTip();
+  if (offerKeep()) return askKeep(reason);
+  spendLife(reason, false);
+}
+function spendLife(reason, kept, asked) {
+  if (!kept) { P.lives--; saveP(); G.lifeLost = { t: 0 }; }
+  G.cameo = null;
+  updateLives(!kept);
+  if (kept) sfx('boing', 2);
+  else { if (!asked) sfx('stick'); setTimeout(() => sfx('boing', 2), asked ? 0 : 160); try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch (e) {} }
+  setFace(kept ? 'joy' : 'worried', 2.2); hideTip();
   // 0.15.1: 무엇에 닿았는지 보이게 0.9초 멈춘 뒤 판을 밀어 올린다 (시간 끝은 바로)
-  if (reason === 'line' && G.loseHit) { G.state = 'hit'; G.hitT = .9; G.hitReason = reason; G.aiming = false; return; }
+  if (reason === 'line' && G.loseHit) { if (G.state !== 'hit') G.hitT = .9; G.state = 'hit'; G.hitReason = reason; G.hitKept = kept; G.aiming = false; return; }
+  G.state = 'aim';
   pushBack(reason);
   if (G.state === 'done') return;
-  showToast(T('생명 -1! 남은 생명 {n}', { n: P.lives }));
+  showToast(lifeToast(kept));
+}
+function lifeToast(kept) { return kept ? T('생명을 지켰어요! 남은 생명 {n}', { n: P.lives }) : T('생명 -1! 남은 생명 {n}', { n: P.lives }); }
+const KEEP_PER_STAGE = 2;
+function canAdOffer() { return !!(window.JellyMonetize && JellyMonetize.canContinue()); }
+function adFree() { return !!(window.JellyMonetize && JellyMonetize.has('freecontinue')); }
+function offerKeep() { return !!G && G.mode !== 'bonus' && (G.keeps || 0) < KEEP_PER_STAGE && canAdOffer(); }
+function askKeep(reason) {
+  G.aiming = false; G.cameo = null; hideTip();
+  sfx('stick'); setFace('worried', 3);
+  G.state = 'hit'; G.hitT = .9; G.hitReason = reason; G.hitKept = false;   // 닿은 자리는 창을 보는 동안 그대로 보인다
+  const free = adFree();
+  showOffer({
+    kind: 'keep',
+    title: T('앗, 생명이 하나 줄어요!'),
+    text: free ? T('프리미엄이라 광고 없이 생명을 지킬 수 있어요.') : T('짧은 광고를 보면 생명을 지킬 수 있어요.'),
+    yes: free ? T('▶ 생명 지키기') : T('▶ 광고 보고 생명 지키기'),
+    no: T('괜찮아요 (생명 -1)'),
+    placement: 'keep',
+    done(ok) {
+      if (!G) return;
+      if (ok) G.keeps = (G.keeps || 0) + 1;
+      if (reason !== 'line' || !G.loseHit) G.hitT = 0;
+      spendLife(reason, ok, true);
+    },
+  });
+}
+// 판 시작 전 "광고 보고 무지개 거품 받기" (4스테이지부터, 판을 시작할 때 1번만 묻는다)
+const BOOST_FROM = 4;
+function offerBoost() {
+  if (!G || G.mode === 'bonus' || G.boostAsked || G.st.id < BOOST_FROM || !canAdOffer() || !G.queue.length) return false;
+  G.boostAsked = true;
+  const free = adFree();
+  showOffer({
+    kind: 'boost',
+    title: T('무지개 거품으로 시작할까요?'),
+    text: T('무지개 거품은 아무 색과도 짝이 돼요.') + (free ? '' : ' ' + T('짧은 광고를 보면 첫 거품이 무지개 거품이 돼요.')),
+    yes: free ? T('▶ 무지개 거품 받기') : T('▶ 광고 보고 무지개 거품 받기'),
+    no: T('그냥 시작할게요'),
+    placement: 'boost',
+    done(ok) {
+      if (!G) return;
+      if (ok && G.queue.length) { G.queue[0] = 'w'; G.boosted = true; sfx('boing', 2); setFace('joy', 2); showToast(T('무지개 거품을 받았어요!')); updateHud(); }
+      showTip();
+    },
+  });
+  return true;
+}
+// 광고 제안 창 (대포 위를 가리지 않게 안내 창과 같은 자리). 보는 동안 게임은 멈춘다
+function showOffer(o) {
+  G.paused = true;
+  const card = $('offerCard'), yes = $('offerYes'), no = $('offerNo');
+  card.dataset.kind = o.kind;
+  $('offerTitle').textContent = o.title; $('offerText').textContent = o.text;
+  yes.textContent = o.yes; no.textContent = o.no;
+  yes.disabled = no.disabled = false;
+  card.hidden = false;
+  placeAboveCannon(card);
+  const g = G;   // 광고를 보는 사이 지도로 나가 다른 판을 시작했으면 그 판은 건드리지 않는다
+  yes.hidden = false;
+  const close = ok => {
+    if (G !== g || card.dataset.kind !== o.kind) return;
+    card.hidden = true; delete card.dataset.kind;
+    G.paused = false;
+    o.done(ok);
+    canvas.focus({ preventScroll: true });
+  };
+  yes.onclick = async () => {
+    if (yes.disabled) return;
+    yes.disabled = no.disabled = true;
+    const r = await withAdPause(() => JellyMonetize.rewarded(o.placement));
+    if (G !== g || card.hidden) return;
+    if (r === 'noad') showToast(JellyMonetize.t('noAdFree'));   // 광고가 없을 땐 기다리게 하지 않고 그냥 준다
+    if (r === true || r === 'noad') return close(true);
+    // 광고를 끝까지 못 봤으면 창은 그대로 두고 광고 버튼만 숨긴다 (결과 창 이어하기 버튼과 같은 방식)
+    showToast(JellyMonetize.t('adFail'));
+    yes.hidden = true; no.disabled = false; no.focus({ preventScroll: true });
+  };
+  no.onclick = () => { if (!no.disabled) close(false); };
+  card.onkeydown = e => { if (e.key === 'Escape') no.click(); };
+  setTimeout(() => yes.focus({ preventScroll: true }), 60);
 }
 // 판을 밀어 올리기 (생명 쓰기 · 이어하기 공통)
 function pushBack(reason) {
@@ -3816,7 +3912,8 @@ window.__jp = {
   story: () => window.JellyStory,
   mapScene: wi => Jelly3D.scene().then(() => mapArtWorld(wi, true)),   // 지도 그림 굽기 도구용 (design/forest/bake-map.mjs)
   // 설명 카드 닫기 · 생각하는 시간 흘려보내기(조준 중 시계가 흐름) · 놈놈이 대포를 막았는지
-  closeCard() { if (!$('hzCard').hidden) $('hzOk').click(); },
+  closeCard() { if (!$('hzCard').hidden) $('hzOk').click(); if ($('offerCard').dataset.kind === 'boost') $('offerNo').click(); },   // 판 시작 안내 창(새 거품·무지개 거품 제안) 닫기
+  offer: () => ($('offerCard').hidden ? null : $('offerCard').dataset.kind), KEEP_PER_STAGE, BOOST_FROM,
   think(sec) { let n = 0; while (G && G.state === 'aim' && n++ < sec * 30) update(1 / 30); return G && G.state; },
   blocked() { return nomActive('block'); },
   keysOf, NST, save: saveP, update: dt => update(dt), baseMood: () => baseMood(),
