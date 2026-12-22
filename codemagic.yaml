@@ -24,6 +24,11 @@ workflows:
       xcode: latest
       cocoapods: default
     scripts:
+      - name: 제출 전 점검 (소스)
+        script: |
+          cd "$CM_BUILD_DIR"
+          python3 -c 'import yaml' 2>/dev/null || pip3 install --quiet --user pyyaml || true
+          python3 scripts/ios_preflight.py .
       - name: 앱 의존성 설치
         script: cd app && npm ci
       - name: 게임 파일 복사 + iOS 프로젝트 동기화(pod install 포함)
@@ -36,6 +41,8 @@ workflows:
             --workspace app/ios/App/App.xcworkspace \
             --scheme App \
             --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+      - name: 제출 전 점검 (완성된 앱)
+        script: cd "$CM_BUILD_DIR" && python3 scripts/ios_preflight.py --ipa build/ios/ipa/*.ipa
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
