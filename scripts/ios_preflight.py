@@ -12,6 +12,7 @@
 """
 import argparse
 import json
+import os
 import plistlib
 import re
 import struct
@@ -138,6 +139,13 @@ REASON_APIS = {
     "NSPrivacyAccessedAPICategoryDiskSpace": r"\bvolumeAvailableCapacity\w*|\bsystemFreeSize\b|\bstatfs\b",
     "NSPrivacyAccessedAPICategoryActiveKeyboards": r"\bactiveInputModes\b",
 }
+REASON_CODES = {  # 분류마다 쓸 수 있는 이유 코드가 다르다
+    "NSPrivacyAccessedAPICategoryUserDefaults": {"CA92.1", "1C8F.1", "C56D.1", "AC6B.1"},
+    "NSPrivacyAccessedAPICategoryFileTimestamp": {"DDA9.1", "C617.1", "3B52.1", "0A2A.1"},
+    "NSPrivacyAccessedAPICategorySystemBootTime": {"35F9.1", "8FFB.1", "3D61.1"},
+    "NSPrivacyAccessedAPICategoryDiskSpace": {"85F4.1", "E174.1", "7D9E.1", "B728.1"},
+    "NSPrivacyAccessedAPICategoryActiveKeyboards": {"3EC4.1", "54BD.1"},
+}
 
 
 def walk(root):
@@ -187,10 +195,10 @@ def check_privacy_manifest(where, data):
     for item in data.get("NSPrivacyAccessedAPITypes", []):
         name = item.get("NSPrivacyAccessedAPIType", "?")
         reasons = item.get("NSPrivacyAccessedAPITypeReasons") or []
-        if reasons and all(re.match(r"^[0-9A-F]{4}\.\d$", r) for r in reasons):
+        if reasons and set(reasons) <= REASON_CODES.get(name, set()):
             declared.add(name)
         else:
-            err(where, f"{name}의 사용 이유 코드가 없거나 잘못됨 (ITMS-91055)", "Apple 문서의 이유 코드(예: CA92.1)를 넣는다.")
+            err(where, f"{name}의 사용 이유 코드가 없거나 잘못됨 (ITMS-91055)", f"이 분류에 맞는 코드를 넣는다: {', '.join(sorted(REASON_CODES.get(name, []))) or '분류 이름부터 확인'}")
     return declared
 
 
@@ -276,7 +284,8 @@ def check_source(root):
                 continue
             for k, v in d.items():
                 if PURPOSE_KEY.match(k):
-                    purposes[k] = rel(p)
+                    if "NSExtension" not in d:  # 위젯·공유 확장의 문구는 앱에 쓰이지 않는다
+                        purposes[k] = rel(p)
                     check_purpose(rel(p), k, v)
             if d.get("CFBundlePackageType") in ("APPL", "$(PRODUCT_BUNDLE_PACKAGE_TYPE)") and "NSExtension" not in d and not d.get("WKApplication"):
                 apps += 1
@@ -289,6 +298,8 @@ def check_source(root):
             for k, v in set(re.findall(r'INFOPLIST_KEY_(NS\w+UsageDescription) = "?(.*?)"?;', text)):
                 purposes[k] = rel(p)
                 check_purpose(rel(p), k, v)
+            if "com.apple.product-type.application\"" in text and "GENERATE_INFOPLIST_FILE = YES" in text:
+                apps += 1  # Info.plist 파일 없이 Xcode가 만드는 앱
             folder = p.parent.parent
             for f in files:
                 if folder in f.parents and f.name in ("PrivacyInfo.xcprivacy", "InfoPlist.strings", "InfoPlist.xcstrings") \
@@ -306,10 +317,15 @@ def check_source(root):
     for p in files:
         if p.name == "project.yml" and "targets:" in read(p):
             generated = True
-            for k, v in yml_purposes(read(p)).items():
-                purposes[k] = rel(p)
-                check_purpose(rel(p), k, v)
             spec = load_yaml(p, rel(p))
+            app_keys = None  # 앱 타깃에 적힌 항목만 앱의 문구로 친다
+            if spec:
+                app_keys = set(re.findall(r"NS\w+UsageDescription", json.dumps(
+                    [t for t in (spec.get("targets") or {}).values() if t.get("type") == "application"] + [spec.get("settings")], default=str)))
+            for k, v in yml_purposes(read(p)).items():
+                if app_keys is None or k in app_keys:
+                    purposes[k] = rel(p)
+                check_purpose(rel(p), k, v)
             for name, t in ((spec or {}).get("targets") or {}).items():
                 if t.get("type") != "application" or t.get("platform") != "iOS":
                     continue
@@ -451,6 +467,13 @@ def check_source(root):
         if p.suffix in (".ts", ".tsx", ".swift", ".js") and re.search(r"\b(BETA|TESTER)_\w*(PREMIUM|UNLOCK)\w*\s*(:\s*\w+\s*)?=\s*true\b", read(p)):
             err(rel(p), "시험용 '모두 무료' 설정이 켜져 있음", "심사용 빌드에서는 false로 한다. 심사관에게 결제 화면이 안 보이면 거절된다 (칼로냠 PR #91).")
 
+    button = re.compile(r"""["'>](Allow (?:the )?(?:camera|photos?|microphone|location|notifications?|contacts|tracking)(?: access)?|(?:카메라|사진|마이크|위치|알림|연락처) (?:접근 )?허용(?:하기)?)["'<]""", re.I)
+    seen = set()  # 같은 글자는 한 번만 알린다
+    for p in files:
+        if p.suffix in (".ts", ".tsx", ".js", ".jsx", ".swift", ".json", ".xcstrings") and p.stat().st_size < 2_000_000 and (m := button.search(read(p))) and m.group(1) not in seen:
+            seen.add(m.group(1))
+            warn(rel(p), f'권한 안내 버튼으로 보이는 글자: "{m.group(1)}" (Apple 5.1.1(iv))', "권한 창 앞에 띄우는 안내의 버튼이면 'Continue'나 'Next'로 바꾼다. 다른 용도면 그대로 둔다.")
+
     # 9) 클라우드 빌드 설정
     for p in files:
         if p.name in ("codemagic.yaml", "codemagic.yml"):
@@ -463,7 +486,8 @@ def check_source(root):
                 continue
             for name, s in submit.items():
                 key = (s.get("ios") or {}).get("ascApiKeyPath", "")
-                if key.startswith(("/tmp", "/var/folders")) or "scratchpad" in key:
+                # EAS 서버에서는 건너뛴다: 제출 스크립트가 그 실행에만 쓰는 임시 키 경로를 넣어 둔 것일 수 있다
+                if not os.environ.get("EAS_BUILD") and (key.startswith(("/tmp", "/var/folders")) or "scratchpad" in key):
                     err(rel(p), f"submit.{name}의 ascApiKeyPath가 임시 폴더를 가리킴", "다음 제출 때 키를 못 찾아 실패한다. ascApiKeyPath·ascApiKeyId·ascApiKeyIssuerId 세 줄을 모두 지워 EAS에 저장된 키를 쓴다 (일부만 남기면 오류).")
 
 
